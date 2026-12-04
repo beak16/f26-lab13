@@ -3,6 +3,7 @@ package edu.cmu.cs214.walkup.receipts;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
@@ -41,8 +42,18 @@ public final class Receipts {
         return fileName;
     }
 
-    /** Reads the receipt file the printer asks for. */
+    /**
+     * Reads the receipt file the printer asks for. {@code fileName} comes from
+     * the request URL, so only a file directly inside the receipt directory is
+     * served: anything that resolves elsewhere (such as {@code ../secret} or an
+     * absolute path) is reported as missing.
+     */
     public byte[] read(String fileName) throws IOException {
-        return Files.readAllBytes(Paths.get(dir, fileName));
+        Path base = Path.of(dir).toAbsolutePath().normalize();
+        Path file = base.resolve(fileName).normalize();
+        if (!base.equals(file.getParent())) {
+            throw new NoSuchFileException(fileName);
+        }
+        return Files.readAllBytes(file);
     }
 }
