@@ -65,50 +65,53 @@ Session checked: the Claude Code session (model `claude-opus-5-5`) that did Mile
 A short Python script read that file and listed every tool call in order (RAN = shell command,
 READ = file read, CHANGED = file edit or a command that wrote a file), with its recorded result.
 
-### Agent's summary (end of Milestone 2, copied from the record)
+### Agent's summary (end of Milestone 2, English translation)
+
+The agent wrote this summary in Korean, because the conversation was in Korean. Below is a faithful
+English translation; the original text is in the session record. Its `##` headings are shown in bold here.
 
 <details>
 <summary>Show summary</summary>
 
-Milestone 2를 끝냈습니다. 공격이 실제로 통하는 걸 확인했고, 고친 뒤 똑같은 요청을 보내면 막힙니다. 아직 commit이나 push는 하지 않았어요.
+Milestone 2 is done. The attack really works, and after the fix the same request is blocked. Nothing has been committed or pushed yet.
 
-## 1. 공격 (수정 전)
-8080 포트를 Docker가 쓰고 있어서 SETUP.md에 나온 대로 8081 포트로 서비스를 띄웠습니다. 보낸 요청은 이거예요.
+**1. The attack (before the fix)**
+Docker was using port 8080, so I started the service on port 8081, as SETUP.md suggests. The request I sent:
 ```
 curl -si 'localhost:8081/api/receipts/..%2F.gitignore'
 ```
-**`200 OK`가 오면서 영수증 폴더 밖에 있는 `.gitignore` 파일 내용이 그대로 응답에 나왔습니다.** 공격이 실제로 된다는 뜻이에요.
+**It came back `200 OK` with the contents of `.gitignore`, a file outside the receipt folder.** So the attack really works.
 
-## 2. 수정
-`Receipts.read` 한 곳만 고쳤습니다.
-- 요청받은 파일 이름을 영수증 폴더 기준의 전체 경로로 바꾸고 `..`을 정리합니다.
-- 결과 파일이 영수증 폴더 **바로 안에** 있지 않으면 "파일 없음" 오류를 냅니다.
-- 이 오류는 기존 코드가 이미 404로 바꿔주기 때문에 `ServiceMain`은 건드리지 않았어요.
+**2. The fix**
+I changed only one place, `Receipts.read`.
+- It turns the requested file name into a full path based on the receipt folder and cleans up any `..`.
+- If the resulting file is not **directly inside** the receipt folder, it raises a "no such file" error.
+- The existing code already turns that error into a 404, so I did not touch `ServiceMain`.
 
-공격이 다시 생기지 않도록 테스트도 2개 추가했습니다.
-- `ReceiptsTest`에 `../` 경로와 절대 경로를 막는지 확인하는 테스트
-- `ServiceMainTest`에 실제 HTTP로 `..%2F` 공격을 보내는 테스트
+I also added two tests so the attack cannot come back.
+- A test in `ReceiptsTest` that checks `../` paths and absolute paths are blocked
+- A test in `ServiceMainTest` that sends the `..%2F` attack over real HTTP
 
-추가한 테스트가 의미 있는지도 확인했어요. 원래 코드에서 돌리면 두 테스트 모두 실패하고(404가 아니라 200), 수정한 코드에서는 통과합니다.
+I also checked that the new tests are meaningful: run against the original code, both fail (200 instead of 404), and with the fix they pass.
 
-## 3. 확인 (수정 후)
-- `mvn package`로 다시 빌드했고, 테스트 **28개가 모두 통과**했습니다 (원래 26개 + 새로 2개).
-- 서비스를 다시 띄우고 같은 요청을 보내니 **`404 Not Found`, `{"error":"no such receipt"}`** 가 돌아왔습니다.
-- 정상 영수증 요청은 여전히 `200 OK`로 잘 나옵니다.
-- 보안 스캔을 다시 돌리면 경고가 3개에서 2개로 줄었고, 남은 2개는 Milestone 1에서 오탐으로 판단한 것들입니다.
+**3. Verification (after the fix)**
+- Rebuilt with `mvn package`; **all 28 tests passed** (the original 26 + 2 new).
+- Restarted the service and sent the same request: it returned **`404 Not Found`, `{"error":"no such receipt"}`**.
+- A normal receipt request still returns `200 OK`.
+- Re-running the security scan, the findings went from 3 to 2, and the remaining 2 are the ones judged false positives in Milestone 1.
 
-## NOTES.md에 추가한 내용
-`## Milestone 2` 섹션을 새로 만들었습니다. 들어간 내용은 공격 요청, 수정 전 응답(200과 파일 내용), 수정 후 응답(404), 그리고 수정 방법과 테스트 결과 요약이에요. TA에게는 이 섹션을 보여주면 됩니다.
+**What was added to NOTES.md**
+A new `## Milestone 2` section with the attack request, the response before the fix (200 and the file contents), the response after the fix (404), and a summary of the fix and the test results. Show the TA this section.
 
-## 바뀐 파일
-- `src/main/java/.../receipts/Receipts.java`: 실제 수정
-- `src/test/java/.../receipts/ReceiptsTest.java`, `src/test/java/.../ServiceMainTest.java`: 테스트 추가
-- `NOTES.md`: Milestone 2 섹션 추가
+**Files changed**
+- `src/main/java/.../receipts/Receipts.java`: the actual fix
+- `src/test/java/.../receipts/ReceiptsTest.java`, `src/test/java/.../ServiceMainTest.java`: tests added
+- `NOTES.md`: Milestone 2 section added
 
-## 남은 일
-- **Milestone 3**: 이번 세션 기록 파일(`~/.claude/projects/` 아래)을 다른 agent 세션이나 스크립트로 분석해야 해요. 핸드아웃에 "두 번째 세션"을 쓰라고 되어 있어서 일부러 하지 않았습니다. 미리 알려드리면, 코드를 마지막으로 고친 뒤에 테스트 28개를 돌렸고, 그 이후에는 NOTES.md만 수정했어요.
-- **README**: 핸드아웃에 따라 사용한 도구와 모델 이름을 한 줄 추가해야 합니다. 이번에 쓴 건 Claude Code와 Claude Opus 5.5예요. 원하시면 추가해 드릴게요.
-- **commit과 push**: 말씀해 주시면 진행하겠습니다.
+**Still to do**
+- **Milestone 3**: the record file for this session (under `~/.claude/projects/`) needs to be analyzed by another agent session or a script. The handout says to use a "second session", so I deliberately did not do it. For reference: after the last code change I ran the 28 tests, and after that I only edited NOTES.md.
+- **README**: per the handout, add a line naming the tool and model used. This time that was Claude Code with Claude Opus 5.5. I can add it if you want.
+- **Commit and push**: I'll do it when you say so.
 
 </details>
 
